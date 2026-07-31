@@ -1,7 +1,28 @@
+import os
 from typing import Annotated
+from dotenv import load_dotenv
 from fastapi import FastAPI, Form, Response, HTTPException, status
+from supabase import create_client, Client
+
 from models.item import Item
 from models.form_data import FormData
+from models.task import Task
+
+load_dotenv()
+
+SUPABASE_URL = os.getenv("SUPABASE_URL")
+SUPABASE_PUBLISHABLE_KEY = os.getenv("SUPABASE_PUBLISHABLE_KEY")
+supabase: Client = create_client(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY)
+
+app = FastAPI()
+
+fake_items_db = []
+
+
+
+@app.get("/")
+def read_root():
+    return {"message": "¡Hola, Fast API!"}
 
 
 @app.post("/items_form/")
@@ -11,7 +32,6 @@ def create_item_form(
     price: Annotated[float, Form()],
     tax: Annotated[float, Form()]
 ):
-
     if tax < 0:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -29,3 +49,19 @@ def create_item_form(
     fake_items_db.append({"item_name": item_name})
 
     return Response(content=message, status_code=201)
+
+
+
+@app.post("/tasks/")
+def create_task(task: Task):
+    data = supabase.table("task").insert({
+        "title": task.title,
+        "description": task.description
+    }).execute()
+    return data.data
+
+
+@app.get("/tasks/")
+def get_tasks():
+    data = supabase.table("task").select("*").execute()
+    return data.data
